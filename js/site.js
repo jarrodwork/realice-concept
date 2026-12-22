@@ -8,8 +8,6 @@
   var NOTE = ' This is a concept, so nothing was sent.';
   var CHIP_ON = { border: '1px solid #E59A4A', background: '#E59A4A', color: '#10222A' };
   var CHIP_OFF = { border: '1px solid #4A5D62', background: 'transparent', color: '#E8EEEE' };
-  var CARD_ON = { border: '1px solid #10222A', background: '#10222A', color: '#FFFFFF' };
-  var CARD_OFF = { border: '1px solid #10222A', background: '#F4F7F7', color: '#10222A' };
   // Each option: label on the button, submit text, confirmation text.
   var FORMS = {
     brief: { on: CHIP_ON, off: CHIP_OFF, pick: 0, options: [
@@ -20,11 +18,7 @@
       ['An interview', 'Ask for an interview', 'On the live site, this reaches the right person at Real Ice.'],
       ['Photos or film', 'Ask for photos or film', 'On the live site, this reaches the right person at Real Ice.'],
       ['A fact check', 'Ask for a fact check', 'On the live site, this reaches the right person at Real Ice.'],
-      ['The data', 'Ask for the data', 'On the live site, this reaches the right person at Real Ice.']] },
-    follow: { on: CARD_ON, off: CARD_OFF, pick: 0, options: [
-      ['Weekly recap', 'Get the weekly recap', 'On the live site, your first recap arrives when the team reaches the ice.'],
-      ['Podcast feed', 'Get the podcast feed', 'On the live site, a link to the feed goes to the email you gave.'],
-      ['Season report', 'Get the season report', 'On the live site, the report arrives once a year, when results are ready.']] }
+      ['The data', 'Ask for the data', 'On the live site, this reaches the right person at Real Ice.']] }
   };
 
   function paint(btn, on, cfg) {
@@ -33,6 +27,17 @@
     btn.style.border = s.border; btn.style.background = s.background; btn.style.color = s.color;
   }
   function each(list, fn) { Array.prototype.forEach.call(list, fn); }
+
+  // Newsletter: one field, one confirmation.
+  each(document.querySelectorAll('form[data-form="follow"]'), function (form) {
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var status = form.querySelector('[role=status]');
+      if (!form.reportValidity() || !status) return;
+      status.textContent = 'On the live site, the next results go to the email you gave.' + NOTE;
+      status.hidden = false; status.focus({ preventScroll: true });
+    });
+  });
 
   each(document.querySelectorAll('form[data-form]'), function (form) {
     var kind = form.getAttribute('data-form'), cfg = FORMS[kind];
@@ -52,7 +57,6 @@
       pick = i;
       if (submit) submit.textContent = cfg.options[i][1];
       each(main.querySelectorAll('button'), function (b) { paint(b, indexOf(b) === i, cfg); });
-      if (kind === 'follow' && status) status.hidden = true;
     }
     each(groups, function (fs) {
       fs.addEventListener('click', function (e) {
@@ -68,7 +72,6 @@
       e.preventDefault();
       if (!form.reportValidity() || !status) return;
       var text = cfg.options[pick][2] + NOTE;
-      if (kind === 'follow') { status.textContent = text; status.hidden = false; status.focus({ preventScroll: true }); return; }
       status.querySelector('.thanks').textContent = text;
       open.style.display = 'none';
       status.hidden = false;
