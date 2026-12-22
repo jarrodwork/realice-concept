@@ -4,69 +4,99 @@
   var root = document.querySelector('.pg');
   if (!root) return;
 
-  /* ---------- Funder brief form ---------- */
-  var CTA = { brief: 'Send me the brief', call: 'Ask for a call', both: 'Send the brief and set a call' };
-  var THANKS = {
-    brief: 'The brief goes to the email you gave. [Reply time, from Real Ice]',
-    call: 'Simon will reply with times that suit. [Reply time, from Real Ice]',
-    both: 'The brief goes to your email, and Simon will reply with times for a call. [Reply time, from Real Ice]'
+  /* ---------- Forms: funder brief, press request, newsletter ---------- */
+  var NOTE = ' This is a concept, so nothing was sent.';
+  var CHIP_ON = { border: '1px solid #E59A4A', background: '#E59A4A', color: '#10222A' };
+  var CHIP_OFF = { border: '1px solid #4A5D62', background: 'transparent', color: '#E8EEEE' };
+  var CARD_ON = { border: '1px solid #10222A', background: '#10222A', color: '#FFFFFF' };
+  var CARD_OFF = { border: '1px solid #10222A', background: '#F4F7F7', color: '#10222A' };
+  // Each option: label on the button, submit text, confirmation text.
+  var FORMS = {
+    brief: { on: CHIP_ON, off: CHIP_OFF, pick: 0, options: [
+      ['The funder brief', 'Send me the brief', 'On the live site, the brief goes to the email you gave.'],
+      ['A call', 'Ask for a call', 'On the live site, Simon replies with times for a call.'],
+      ['Both', 'Send the brief and set a call', 'On the live site, the brief goes to your email and Simon replies with times for a call.']] },
+    press: { on: CHIP_ON, off: CHIP_OFF, pick: 0, options: [
+      ['An interview', 'Ask for an interview', 'On the live site, this reaches the right person at Real Ice.'],
+      ['Photos or film', 'Ask for photos or film', 'On the live site, this reaches the right person at Real Ice.'],
+      ['A fact check', 'Ask for a fact check', 'On the live site, this reaches the right person at Real Ice.'],
+      ['The data', 'Ask for the data', 'On the live site, this reaches the right person at Real Ice.']] },
+    follow: { on: CARD_ON, off: CARD_OFF, pick: 0, options: [
+      ['Weekly recap', 'Get the weekly recap', 'On the live site, your first recap arrives when the team reaches the ice.'],
+      ['Podcast feed', 'Get the podcast feed', 'On the live site, a link to the feed goes to the email you gave.'],
+      ['Season report', 'Get the season report', 'On the live site, the report arrives once a year, when results are ready.']] }
   };
-  var WANT_BY_LABEL = { 'The funder brief': 'brief', 'A call': 'call', 'Both': 'both' };
-  var ON = { border: '1px solid #E59A4A', background: '#E59A4A', color: '#10222A' };
-  var OFF = { border: '1px solid #4A5D62', background: 'transparent', color: '#E8EEEE' };
 
-  function paint(btn, on) {
-    var s = on ? ON : OFF;
+  function paint(btn, on, cfg) {
+    var s = on ? cfg.on : cfg.off;
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     btn.style.border = s.border; btn.style.background = s.background; btn.style.color = s.color;
   }
+  function each(list, fn) { Array.prototype.forEach.call(list, fn); }
 
-  Array.prototype.forEach.call(document.querySelectorAll('form'), function (form) {
+  each(document.querySelectorAll('form[data-form]'), function (form) {
+    var kind = form.getAttribute('data-form'), cfg = FORMS[kind];
     var groups = form.querySelectorAll('fieldset');
-    if (!groups.length) return;
-    var open = form.firstElementChild;
+    if (!cfg || !groups.length) return;
+    var open = form.firstElementChild, main = groups[groups.length - 1];
     var submit = form.querySelector('button[type=submit]');
     var status = form.querySelector('[role=status]');
-    var want = 'brief';
+    var pick = cfg.pick;
 
-    function setWant(w) {
-      want = w;
-      if (submit) submit.textContent = CTA[w];
-      var wantGroup = groups[groups.length - 1];
-      Array.prototype.forEach.call(wantGroup.querySelectorAll('button'), function (b) {
-        paint(b, WANT_BY_LABEL[b.textContent.trim()] === w);
-      });
+    function indexOf(btn) {
+      var t = btn.textContent.trim();
+      for (var i = 0; i < cfg.options.length; i++) if (t.indexOf(cfg.options[i][0]) === 0) return i;
+      return -1;
     }
-
-    Array.prototype.forEach.call(groups, function (fs) {
+    function choose(i) {
+      pick = i;
+      if (submit) submit.textContent = cfg.options[i][1];
+      each(main.querySelectorAll('button'), function (b) { paint(b, indexOf(b) === i, cfg); });
+      if (kind === 'follow' && status) status.hidden = true;
+    }
+    each(groups, function (fs) {
       fs.addEventListener('click', function (e) {
         var b = e.target.closest('button');
         if (!b || !fs.contains(b)) return;
-        Array.prototype.forEach.call(fs.querySelectorAll('button'), function (x) { paint(x, x === b); });
-        var w = WANT_BY_LABEL[b.textContent.trim()];
-        if (w && fs === groups[groups.length - 1]) setWant(w);
+        if (fs === main) { var i = indexOf(b); if (i >= 0) choose(i); }
+        else each(fs.querySelectorAll('button'), function (x) { paint(x, x === b, cfg); });
       });
     });
 
-    // Concept only: nothing is sent anywhere. The confirmation shows what a funder would see.
+    // Concept only: nothing is sent anywhere, and the page says so.
     form.addEventListener('submit', function (e) {
       e.preventDefault();
-      if (!form.reportValidity()) return;
-      if (status) {
-        status.querySelector('.thanks').textContent = THANKS[want];
-        open.style.display = 'none';
-        status.hidden = false;
-        status.focus({ preventScroll: true });
-        status.scrollIntoView({ block: 'center' });
-      }
+      if (!form.reportValidity() || !status) return;
+      var text = cfg.options[pick][2] + NOTE;
+      if (kind === 'follow') { status.textContent = text; status.hidden = false; status.focus({ preventScroll: true }); return; }
+      status.querySelector('.thanks').textContent = text;
+      open.style.display = 'none';
+      status.hidden = false;
+      status.focus({ preventScroll: true });
+      status.scrollIntoView({ block: 'center' });
     });
 
     // "Book a call" buttons elsewhere on the page preselect a call.
-    Array.prototype.forEach.call(document.querySelectorAll('a[href="#brief"]'), function (a) {
+    if (kind === 'brief') each(document.querySelectorAll('a[href="#brief"]'), function (a) {
       if (/call/i.test(a.textContent)) a.addEventListener('click', function () {
         if (status) { status.hidden = true; open.style.display = 'flex'; }
-        setWant('call');
+        choose(1);
       });
+    });
+  });
+
+  /* ---------- Video: plays in place on click; without this script the link opens YouTube ---------- */
+  each(document.querySelectorAll('a.vid[data-yt]'), function (a) {
+    a.addEventListener('click', function (e) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      var f = document.createElement('iframe'), box = a.parentElement;
+      f.src = 'https://www.youtube-nocookie.com/embed/' + a.getAttribute('data-yt') + '?autoplay=1&rel=0&playsinline=1';
+      f.title = a.getAttribute('aria-label').replace('Play video: ', '');
+      f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+      f.allowFullscreen = true;
+      f.referrerPolicy = 'strict-origin-when-cross-origin';
+      a.remove(); box.appendChild(f); f.focus();
     });
   });
 
